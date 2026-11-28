@@ -1,6 +1,9 @@
 name: Apply SEO tags
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/seo-tags.yml'
 permissions:
   contents: write
 jobs:
