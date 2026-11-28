@@ -11,56 +11,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add OG tags and structured data
+      - name: Fix dead video links
         run: |
           python3 <<'PYEOF'
-          import re,glob,json,html as H
-          def strip(t): return re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',t)).strip()
-          def trunc(txt, n=155):
-              txt=H.unescape(txt)
-              if len(txt)<=n: return txt
-              cut=txt[:n+1]
-              dot=cut.rfind('. ')
-              if dot>=60: return cut[:dot+1]
-              return txt[:n-3].rsplit(' ',1)[0]+'...'
-          changed=[]
-          for f in sorted(glob.glob('*.html')):
-              if f.startswith('google'): continue
-              s=open(f).read()
-              url='https://daywiseguides.github.io/' + ('' if f=='index.html' else f)
-              tm=re.search(r'<title>(.*?)</title>', s)
-              title=H.unescape(tm.group(1)) if tm else 'Daywise Guides'
-              dm=re.search(r'name="description" content="([^"]*)"', s)
-              desc=H.unescape(dm.group(1)) if dm else trunc(strip(s), 155)
-              orig=s
-              if 'name="description"' not in s:
-                  s=s.replace('<link rel="canonical"', '<meta name="description" content="%s">\n<link rel="canonical"' % H.escape(desc,quote=True),1)
-              if 'og:title' not in s:
-                  og=('<meta property="og:type" content="%s">\n'
-                      '<meta property="og:title" content="%s">\n'
-                      '<meta property="og:description" content="%s">\n'
-                      '<meta property="og:url" content="%s">\n') % (
-                      'article' if not (f.startswith('hub-') or f in ('index.html','about.html','privacy.html')) else 'website',
-                      H.escape(title,quote=True), H.escape(desc,quote=True), url)
-                  s=s.replace('</head>', og+'</head>',1)
-              if 'application/ld+json' not in s:
-                  if f.startswith('hub-'): typ='CollectionPage'
-                  elif f=='index.html': typ='WebSite'
-                  elif f in ('about.html','privacy.html'): typ='WebPage'
-                  else: typ='Article'
-                  if typ=='WebSite':
-                      data={"@context":"https://schema.org","@type":"WebSite","name":"Daywise Guides","url":"https://daywiseguides.github.io/"}
-                  else:
-                      data={"@context":"https://schema.org","@type":typ,"headline":title,"description":desc,"url":url}
-                  s=s.replace('</head>', '<script type="application/ld+json">%s</script>\n</head>' % json.dumps(data,ensure_ascii=False),1)
-              if s!=orig:
-                  open(f,'w').write(s); changed.append(f)
-          print(len(changed),'files updated')
+          import glob
+          old_p='<li><a href="https://youtu.be/45EjYgqRNTc" rel="noopener">Public Service Loan Forgiveness (StudentAid.gov)</a></li>'
+          new_p='<li><a href="https://www.dailymotion.com/video/xc032xu" rel="noopener">Public Service Loan Forgiveness (StudentAid.gov)</a></li>'
+          rm=['<li><a href="https://youtu.be/RMRKvsOFHaw" rel="noopener">Spotting fraud (video)</a></li>','<li><a href="https://youtu.be/_EJ4nxhg7Gw" rel="noopener">Co-signing a car loan (CFPB)</a></li>']
+          n=0
+          for f in glob.glob('*.html'):
+              s=open(f).read(); o=s
+              s=s.replace(old_p,new_p)
+              for r in rm: s=s.replace(r,'')
+              if s!=o:
+                  open(f,'w').write(s); n+=1
+          print(n,'files')
           PYEOF
       - name: Commit changes
         run: |
           git config user.name daywiseguides
           git config user.email 361161888+daywiseguides@users.noreply.github.com
           git add -A
-          git diff --cached --quiet && echo "no changes" || git commit -m "Add Open Graph tags and structured data to all pages"
+          git diff --cached --quiet && echo "no changes" || git commit -m "Replace removed video links"
           git push
