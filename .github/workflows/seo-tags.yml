@@ -11,18 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fix dead video links
+      - name: Point home links to root
         run: |
           python3 <<'PYEOF'
           import glob
-          old_p='<li><a href="https://youtu.be/45EjYgqRNTc" rel="noopener">Public Service Loan Forgiveness (StudentAid.gov)</a></li>'
-          new_p='<li><a href="https://www.dailymotion.com/video/xc032xu" rel="noopener">Public Service Loan Forgiveness (StudentAid.gov)</a></li>'
-          rm=['<li><a href="https://youtu.be/RMRKvsOFHaw" rel="noopener">Spotting fraud (video)</a></li>','<li><a href="https://youtu.be/_EJ4nxhg7Gw" rel="noopener">Co-signing a car loan (CFPB)</a></li>']
           n=0
           for f in glob.glob('*.html'):
               s=open(f).read(); o=s
-              s=s.replace(old_p,new_p)
-              for r in rm: s=s.replace(r,'')
+              s=s.replace('href="index.html"','href="/"')
               if s!=o:
                   open(f,'w').write(s); n+=1
           print(n,'files')
@@ -32,5 +28,5 @@ jobs:
           git config user.name daywiseguides
           git config user.email 361161888+daywiseguides@users.noreply.github.com
           git add -A
-          git diff --cached --quiet && echo "no changes" || git commit -m "Replace removed video links"
+          git diff --cached --quiet && echo "no changes" || git commit -m "Point home links to canonical root"
           git push
